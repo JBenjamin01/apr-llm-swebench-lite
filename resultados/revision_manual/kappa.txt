@@ -1,0 +1,6 @@
+n=10 acuerdo observado=0.80 kappa=0.41
+  desacuerdo en caso 3: A=plausible_distinto B=equivalente
+  desacuerdo en caso 10: A=plausible_distinto B=equivalente
+
+Resolución: los casos 3 y 10 se discutieron sin consenso; cada revisor mantuvo su criterio.
+Recuento final con la categoría más conservadora: 7 equivalentes, 3 plausibles distintos, 0 incorrectos.

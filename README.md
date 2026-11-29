@@ -70,3 +70,8 @@ Los informes completos están en `resultados/harness/gold_dev/`.
 Análisis completo en `resultados/analisis_dev/` y `resultados/analisis_test50/`; salidas crudas en
 `resultados/generacion/`; informes del harness en `resultados/harness/`. Los resultados con la primera
 versión del conversor (sin re-indentación relativa) se conservan en `resultados/conversor_v1/`.
+
+**Revisión manual** de los 10 parches resueltos (dos autores, de forma independiente, sin LLM juez):
+acuerdo 8/10, kappa de Cohen = 0,41. Con la categoría más conservadora en los dos desacuerdos:
+7 equivalentes al parche del desarrollador, 3 plausibles pero distintos y ninguno incorrecto.
+Planillas y material de revisión en `resultados/revision_manual/`.

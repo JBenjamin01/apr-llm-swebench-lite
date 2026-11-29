@@ -1,0 +1,601 @@
+<html><head><meta charset='utf-8'><style>body{font-family:sans-serif;max-width:1400px;margin:auto;padding:1em}pre{background:#f6f6f6;padding:.6em;overflow-x:auto;font-size:12px;white-space:pre-wrap}.g{display:grid;grid-template-columns:1fr 1fr;gap:1em}h2{border-top:2px solid #333;padding-top:.6em}details{margin:.4em 0}</style></head><body>
+<h1>Revisión manual de parches resueltos</h1>
+<p>Para cada caso, compare el parche del modelo con el del desarrollador y anote en <b>su propia</b> planilla una categoría: <code>equivalente | plausible_distinto | incorrecto</code>.</p><ul><li><b>equivalente</b>: hace lo mismo que el parche del desarrollador (aunque cambie la forma).</li><li><b>plausible_distinto</b>: corrige el issue de otra manera razonable.</li><li><b>incorrecto</b>: pasa las pruebas pero no corrige realmente el issue o rompe otro comportamiento.</li></ul><p>No consultar al otro revisor hasta terminar.</p>
+<h2>Caso 1: pylint-dev__astroid-1268 <small>(qwen14_dev)</small></h2>
+<details><summary>Enunciado del issue</summary><pre>&#x27;AsStringVisitor&#x27; object has no attribute &#x27;visit_unknown&#x27;
+```python
+&gt;&gt;&gt; import astroid
+&gt;&gt;&gt; astroid.nodes.Unknown().as_string()
+Traceback (most recent call last):
+  File &quot;&lt;stdin&gt;&quot;, line 1, in &lt;module&gt;
+  File &quot;/Users/tusharsadhwani/code/marvin-python/venv/lib/python3.9/site-packages/astroid/nodes/node_ng.py&quot;, line 609, in as_string
+    return AsStringVisitor()(self)
+  File &quot;/Users/tusharsadhwani/code/marvin-python/venv/lib/python3.9/site-packages/astroid/nodes/as_string.py&quot;, line 56, in __call__
+    return node.accept(self).replace(DOC_NEWLINE, &quot;\n&quot;)
+  File &quot;/Users/tusharsadhwani/code/marvin-python/venv/lib/python3.9/site-packages/astroid/nodes/node_ng.py&quot;, line 220, in accept
+    func = getattr(visitor, &quot;visit_&quot; + self.__class__.__name__.lower())
+AttributeError: &#x27;AsStringVisitor&#x27; object has no attribute &#x27;visit_unknown&#x27;
+&gt;&gt;&gt; 
+```
+### `python -c &quot;from astroid import __pkginfo__; print(__pkginfo__.version)&quot;` output
+
+2.8.6-dev0
+</pre></details>
+<div class='g'><div><h3>Parche del modelo</h3><pre>diff --git a/astroid/nodes/as_string.py b/astroid/nodes/as_string.py
+--- a/astroid/nodes/as_string.py
++++ b/astroid/nodes/as_string.py
+@@ -643,6 +643,9 @@
+     def visit_evaluatedobject(self, node):
+         return node.original.accept(self)
+ 
++    def visit_unknown(self, node):
++        return str(node)
++
+ 
+ def _import_string(names):
+     &quot;&quot;&quot;return a list of (name, asname) formatted as a string&quot;&quot;&quot;
+</pre></div><div><h3>Parche del desarrollador</h3><pre>diff --git a/astroid/nodes/as_string.py b/astroid/nodes/as_string.py
+--- a/astroid/nodes/as_string.py
++++ b/astroid/nodes/as_string.py
+@@ -36,6 +36,7 @@
+         MatchSingleton,
+         MatchStar,
+         MatchValue,
++        Unknown,
+     )
+ 
+ # pylint: disable=unused-argument
+@@ -643,6 +644,9 @@ def visit_property(self, node):
+     def visit_evaluatedobject(self, node):
+         return node.original.accept(self)
+ 
++    def visit_unknown(self, node: &quot;Unknown&quot;) -&gt; str:
++        return str(node)
++
+ 
+ def _import_string(names):
+     &quot;&quot;&quot;return a list of (name, asname) formatted as a string&quot;&quot;&quot;
+</pre></div></div>
+<h2>Caso 2: pydicom__pydicom-1694 <small>(qwen14_dev)</small></h2>
+<details><summary>Enunciado del issue</summary><pre>Dataset.to_json_dict can still generate exceptions when suppress_invalid_tags=True
+**Describe the bug**
+I&#x27;m using `Dataset.to_json_dict(suppress_invalid_tags=True)` and can live with losing invalid tags.  Unfortunately, I can still trigger an exception with something like  `2.0` in an `IS` field.
+
+**Expected behavior**
+to_json_dict shouldn&#x27;t throw an error about an invalid tag when `suppress_invalid_tags` is enabled.
+
+My thought was simply to move the `data_element = self[key]` into the try/catch block that&#x27;s right after it.
+
+**Steps To Reproduce**
+
+Traceback:
+```
+  File &quot;dicom.py&quot;, line 143, in create_dict
+    json_ds = ds.to_json_dict(suppress_invalid_tags=True)
+  File &quot;/usr/lib/python3/dist-packages/pydicom/dataset.py&quot;, line 2495, in to_json_dict
+    data_element = self[key]
+  File &quot;/usr/lib/python3/dist-packages/pydicom/dataset.py&quot;, line 939, in __getitem__
+    self[tag] = DataElement_from_raw(elem, character_set, self)
+  File &quot;/usr/lib/python3/dist-packages/pydicom/dataelem.py&quot;, line 859, in DataElement_from_raw
+    value = convert_value(vr, raw, encoding)
+  File &quot;/usr/lib/python3/dist-packages/pydicom/values.py&quot;, line 771, in convert_value
+    return converter(byte_string, is_little_endian, num_format)
+  File &quot;/usr/lib/python3/dist-packages/pydicom/values.py&quot;, line 348, in convert_IS_string
+    return MultiString(num_string, valtype=pydicom.valuerep.IS)
+  File &quot;/usr/lib/python3/dist-packages/pydicom/valuerep.py&quot;, line 1213, in MultiString
+    return valtype(splitup[0])
+  File &quot;/usr/lib/python3/dist-packages/pydicom/valuerep.py&quot;, line 1131, in __new__
+    raise TypeError(&quot;Could not convert value to integer without loss&quot;)
+TypeError: Could not convert value to integer without loss
+```
+
+**Your environment**
+python 3.7, pydicom 2.3
+
+
+</pre></details>
+<div class='g'><div><h3>Parche del modelo</h3><pre>diff --git a/pydicom/dataset.py b/pydicom/dataset.py
+--- a/pydicom/dataset.py
++++ b/pydicom/dataset.py
+@@ -2492,8 +2492,8 @@
+         json_dataset = {}
+         for key in self.keys():
+             json_key = &#x27;{:08X}&#x27;.format(key)
+-            data_element = self[key]
+             try:
++                data_element = self[key]
+                 json_dataset[json_key] = data_element.to_json_dict(
+                     bulk_data_element_handler=bulk_data_element_handler,
+                     bulk_data_threshold=bulk_data_threshold
+</pre></div><div><h3>Parche del desarrollador</h3><pre>diff --git a/pydicom/dataset.py b/pydicom/dataset.py
+--- a/pydicom/dataset.py
++++ b/pydicom/dataset.py
+@@ -2492,8 +2492,8 @@ def to_json_dict(
+         json_dataset = {}
+         for key in self.keys():
+             json_key = &#x27;{:08X}&#x27;.format(key)
+-            data_element = self[key]
+             try:
++                data_element = self[key]
+                 json_dataset[json_key] = data_element.to_json_dict(
+                     bulk_data_element_handler=bulk_data_element_handler,
+                     bulk_data_threshold=bulk_data_threshold
+</pre></div></div>
+<h2>Caso 3: django__django-12983 <small>(qwen14_test50)</small></h2>
+<details><summary>Enunciado del issue</summary><pre>Make django.utils.text.slugify() strip dashes and underscores
+Description
+	 
+		(last modified by Elinaldo do Nascimento Monteiro)
+	 
+Bug generation slug
+Example:
+from django.utils import text
+text.slugify(&quot;___This is a test ---&quot;)
+output: ___this-is-a-test-
+Improvement after correction
+from django.utils import text
+text.slugify(&quot;___This is a test ---&quot;)
+output: this-is-a-test
+​PR
+</pre></details>
+<div class='g'><div><h3>Parche del modelo</h3><pre>diff --git a/django/utils/text.py b/django/utils/text.py
+--- a/django/utils/text.py
++++ b/django/utils/text.py
+@@ -403,7 +403,8 @@
+     else:
+         value = unicodedata.normalize(&#x27;NFKD&#x27;, value).encode(&#x27;ascii&#x27;, &#x27;ignore&#x27;).decode(&#x27;ascii&#x27;)
+     value = re.sub(r&#x27;[^\w\s-]&#x27;, &#x27;&#x27;, value.lower()).strip()
+-    return re.sub(r&#x27;[-\s]+&#x27;, &#x27;-&#x27;, value)
++    value = re.sub(r&#x27;[-\s]+&#x27;, &#x27;-&#x27;, value).strip(&#x27;-_&#x27;)
++    return value
+ 
+ 
+ def camel_case_to_spaces(value):
+</pre></div><div><h3>Parche del desarrollador</h3><pre>diff --git a/django/utils/text.py b/django/utils/text.py
+--- a/django/utils/text.py
++++ b/django/utils/text.py
+@@ -393,17 +393,18 @@ def unescape_string_literal(s):
+ @keep_lazy_text
+ def slugify(value, allow_unicode=False):
+     &quot;&quot;&quot;
+-    Convert to ASCII if &#x27;allow_unicode&#x27; is False. Convert spaces to hyphens.
+-    Remove characters that aren&#x27;t alphanumerics, underscores, or hyphens.
+-    Convert to lowercase. Also strip leading and trailing whitespace.
++    Convert to ASCII if &#x27;allow_unicode&#x27; is False. Convert spaces or repeated
++    dashes to single dashes. Remove characters that aren&#x27;t alphanumerics,
++    underscores, or hyphens. Convert to lowercase. Also strip leading and
++    trailing whitespace, dashes, and underscores.
+     &quot;&quot;&quot;
+     value = str(value)
+     if allow_unicode:
+         value = unicodedata.normalize(&#x27;NFKC&#x27;, value)
+     else:
+         value = unicodedata.normalize(&#x27;NFKD&#x27;, value).encode(&#x27;ascii&#x27;, &#x27;ignore&#x27;).decode(&#x27;ascii&#x27;)
+-    value = re.sub(r&#x27;[^\w\s-]&#x27;, &#x27;&#x27;, value.lower()).strip()
+-    return re.sub(r&#x27;[-\s]+&#x27;, &#x27;-&#x27;, value)
++    value = re.sub(r&#x27;[^\w\s-]&#x27;, &#x27;&#x27;, value.lower())
++    return re.sub(r&#x27;[-\s]+&#x27;, &#x27;-&#x27;, value).strip(&#x27;-_&#x27;)
+ 
+ 
+ def camel_case_to_spaces(value):
+</pre></div></div>
+<h2>Caso 4: pydata__xarray-5131 <small>(qwen14_test50)</small></h2>
+<details><summary>Enunciado del issue</summary><pre>Trailing whitespace in DatasetGroupBy text representation
+When displaying a DatasetGroupBy in an interactive Python session, the first line of output contains a trailing whitespace. The first example in the documentation demonstrate this:
+
+```pycon
+&gt;&gt;&gt; import xarray as xr, numpy as np
+&gt;&gt;&gt; ds = xr.Dataset(
+...     {&quot;foo&quot;: ((&quot;x&quot;, &quot;y&quot;), np.random.rand(4, 3))},
+...     coords={&quot;x&quot;: [10, 20, 30, 40], &quot;letters&quot;: (&quot;x&quot;, list(&quot;abba&quot;))},
+... )
+&gt;&gt;&gt; ds.groupby(&quot;letters&quot;)
+DatasetGroupBy, grouped over &#x27;letters&#x27; 
+2 groups with labels &#x27;a&#x27;, &#x27;b&#x27;.
+```
+
+There is a trailing whitespace in the first line of output which is &quot;DatasetGroupBy, grouped over &#x27;letters&#x27; &quot;. This can be seen more clearly by converting the object to a string (note the whitespace before `\n`):
+
+```pycon
+&gt;&gt;&gt; str(ds.groupby(&quot;letters&quot;))
+&quot;DatasetGroupBy, grouped over &#x27;letters&#x27; \n2 groups with labels &#x27;a&#x27;, &#x27;b&#x27;.&quot;
+```
+
+
+While this isn&#x27;t a problem in itself, it causes an issue for us because we use flake8 in continuous integration to verify that our code is correctly formatted and we also have doctests that rely on DatasetGroupBy textual representation. Flake8 reports a violation on the trailing whitespaces in our docstrings. If we remove the trailing whitespaces, our doctests fail because the expected output doesn&#x27;t match the actual output. So we have conflicting constraints coming from our tools which both seem reasonable. Trailing whitespaces are forbidden by flake8 because, among other reasons, they lead to noisy git diffs. Doctest want the expected output to be exactly the same as the actual output and considers a trailing whitespace to be a significant difference. We could configure flake8 to ignore this particular violation for the files in which we have these doctests, but this may cause other trailing whitespaces to creep in our code, which we don&#x27;t want. Unfortunately it&#x27;s not possible to just add `# NoQA` comments to get flake8 to ignore the violation only for specific lines because that creates a difference between expected and actual output from doctest point of view. Flake8 doesn&#x27;t allow to disable checks for blocks of code either.
+
+Is there a reason for having this trailing whitespace in DatasetGroupBy representation? Whould it be OK to remove it? If so please let me know and I can make a pull request.
+</pre></details>
+<div class='g'><div><h3>Parche del modelo</h3><pre>diff --git a/xarray/core/groupby.py b/xarray/core/groupby.py
+--- a/xarray/core/groupby.py
++++ b/xarray/core/groupby.py
+@@ -436,7 +436,7 @@
+         return zip(self._unique_coord.values, self._iter_grouped())
+ 
+     def __repr__(self):
+-        return &quot;{}, grouped over {!r} \n{!r} groups with labels {}.&quot;.format(
++        return &quot;{}, grouped over {!r}\n{!r} groups with labels {}.&quot;.format(
+             self.__class__.__name__,
+             self._unique_coord.name,
+             self._unique_coord.size,
+</pre></div><div><h3>Parche del desarrollador</h3><pre>diff --git a/xarray/core/groupby.py b/xarray/core/groupby.py
+--- a/xarray/core/groupby.py
++++ b/xarray/core/groupby.py
+@@ -436,7 +436,7 @@ def __iter__(self):
+         return zip(self._unique_coord.values, self._iter_grouped())
+ 
+     def __repr__(self):
+-        return &quot;{}, grouped over {!r} \n{!r} groups with labels {}.&quot;.format(
++        return &quot;{}, grouped over {!r}\n{!r} groups with labels {}.&quot;.format(
+             self.__class__.__name__,
+             self._unique_coord.name,
+             self._unique_coord.size,
+</pre></div></div>
+<h2>Caso 5: scikit-learn__scikit-learn-13439 <small>(qwen14_test50)</small></h2>
+<details><summary>Enunciado del issue</summary><pre>Pipeline should implement __len__
+#### Description
+
+With the new indexing support `pipe[:len(pipe)]` raises an error.
+
+#### Steps/Code to Reproduce
+
+```python
+from sklearn import svm
+from sklearn.datasets import samples_generator
+from sklearn.feature_selection import SelectKBest
+from sklearn.feature_selection import f_regression
+from sklearn.pipeline import Pipeline
+
+# generate some data to play with
+X, y = samples_generator.make_classification(
+    n_informative=5, n_redundant=0, random_state=42)
+
+anova_filter = SelectKBest(f_regression, k=5)
+clf = svm.SVC(kernel=&#x27;linear&#x27;)
+pipe = Pipeline([(&#x27;anova&#x27;, anova_filter), (&#x27;svc&#x27;, clf)])
+
+len(pipe)
+```
+
+#### Versions
+
+```
+System:
+    python: 3.6.7 | packaged by conda-forge | (default, Feb 19 2019, 18:37:23)  [GCC 4.2.1 Compatible Clang 4.0.1 (tags/RELEASE_401/final)]
+executable: /Users/krisz/.conda/envs/arrow36/bin/python
+   machine: Darwin-18.2.0-x86_64-i386-64bit
+
+BLAS:
+    macros: HAVE_CBLAS=None
+  lib_dirs: /Users/krisz/.conda/envs/arrow36/lib
+cblas_libs: openblas, openblas
+
+Python deps:
+       pip: 19.0.3
+setuptools: 40.8.0
+   sklearn: 0.21.dev0
+     numpy: 1.16.2
+     scipy: 1.2.1
+    Cython: 0.29.6
+    pandas: 0.24.1
+```
+</pre></details>
+<div class='g'><div><h3>Parche del modelo</h3><pre>diff --git a/sklearn/pipeline.py b/sklearn/pipeline.py
+--- a/sklearn/pipeline.py
++++ b/sklearn/pipeline.py
+@@ -200,7 +200,7 @@
+                 yield idx, name, trans
+ 
+     def __getitem__(self, ind):
+-        &quot;&quot;&quot;Returns a sub-pipeline or a single esimtator in the pipeline
++        &quot;&quot;&quot;Returns a sub-pipeline or a single estimator in the pipeline
+ 
+         Indexing with an integer will return an estimator; using a slice
+         returns another Pipeline instance which copies a slice of this
+@@ -218,6 +218,10 @@
+             # Not an int, try get step by name
+             return self.named_steps[ind]
+         return est
++
++    def __len__(self):
++        &quot;&quot;&quot;Returns the number of steps in the pipeline&quot;&quot;&quot;
++        return len(self.steps)
+ 
+     @property
+     def _estimator_type(self):
+</pre></div><div><h3>Parche del desarrollador</h3><pre>diff --git a/sklearn/pipeline.py b/sklearn/pipeline.py
+--- a/sklearn/pipeline.py
++++ b/sklearn/pipeline.py
+@@ -199,6 +199,12 @@ def _iter(self, with_final=True):
+             if trans is not None and trans != &#x27;passthrough&#x27;:
+                 yield idx, name, trans
+ 
++    def __len__(self):
++        &quot;&quot;&quot;
++        Returns the length of the Pipeline
++        &quot;&quot;&quot;
++        return len(self.steps)
++
+     def __getitem__(self, ind):
+         &quot;&quot;&quot;Returns a sub-pipeline or a single esimtator in the pipeline
+ 
+</pre></div></div>
+<h2>Caso 6: django__django-13230 <small>(qwen7_test50)</small></h2>
+<details><summary>Enunciado del issue</summary><pre>Add support for item_comments to syndication framework
+Description
+	
+Add comments argument to feed.add_item() in syndication.views so that item_comments can be defined directly without having to take the detour via item_extra_kwargs .
+Additionally, comments is already explicitly mentioned in the feedparser, but not implemented in the view.
+</pre></details>
+<div class='g'><div><h3>Parche del modelo</h3><pre>diff --git a/django/contrib/syndication/views.py b/django/contrib/syndication/views.py
+--- a/django/contrib/syndication/views.py
++++ b/django/contrib/syndication/views.py
+@@ -214,6 +214,7 @@
+                 author_link=author_link,
+                 categories=self._get_dynamic_attr(&#x27;item_categories&#x27;, item),
+                 item_copyright=self._get_dynamic_attr(&#x27;item_copyright&#x27;, item),
++                comments=self._get_dynamic_attr(&#x27;item_comments&#x27;, item),
+                 **self.item_extra_kwargs(item)
+             )
+         return feed
+</pre></div><div><h3>Parche del desarrollador</h3><pre>diff --git a/django/contrib/syndication/views.py b/django/contrib/syndication/views.py
+--- a/django/contrib/syndication/views.py
++++ b/django/contrib/syndication/views.py
+@@ -212,6 +212,7 @@ def get_feed(self, obj, request):
+                 author_name=author_name,
+                 author_email=author_email,
+                 author_link=author_link,
++                comments=self._get_dynamic_attr(&#x27;item_comments&#x27;, item),
+                 categories=self._get_dynamic_attr(&#x27;item_categories&#x27;, item),
+                 item_copyright=self._get_dynamic_attr(&#x27;item_copyright&#x27;, item),
+                 **self.item_extra_kwargs(item)
+</pre></div></div>
+<h2>Caso 7: django__django-13315 <small>(qwen7_test50)</small></h2>
+<details><summary>Enunciado del issue</summary><pre>limit_choices_to on a ForeignKey can render duplicate options in formfield
+Description
+	
+If you pass a Q object as limit_choices_to on a ForeignKey field involving a join, you may end up with duplicate options in your form.
+See regressiontest in patch for a clear view on the problem.
+</pre></details>
+<div class='g'><div><h3>Parche del modelo</h3><pre>diff --git a/django/forms/models.py b/django/forms/models.py
+--- a/django/forms/models.py
++++ b/django/forms/models.py
+@@ -100,7 +100,7 @@
+     if hasattr(formfield, &#x27;queryset&#x27;) and hasattr(formfield, &#x27;get_limit_choices_to&#x27;):
+         limit_choices_to = formfield.get_limit_choices_to()
+         if limit_choices_to is not None:
+-            formfield.queryset = formfield.queryset.complex_filter(limit_choices_to)
++            formfield.queryset = formfield.queryset.distinct().complex_filter(limit_choices_to)
+ 
+ 
+ def fields_for_model(model, fields=None, exclude=None, widgets=None,
+</pre></div><div><h3>Parche del desarrollador</h3><pre>diff --git a/django/forms/models.py b/django/forms/models.py
+--- a/django/forms/models.py
++++ b/django/forms/models.py
+@@ -97,10 +97,18 @@ def model_to_dict(instance, fields=None, exclude=None):
+ 
+ def apply_limit_choices_to_to_formfield(formfield):
+     &quot;&quot;&quot;Apply limit_choices_to to the formfield&#x27;s queryset if needed.&quot;&quot;&quot;
++    from django.db.models import Exists, OuterRef, Q
+     if hasattr(formfield, &#x27;queryset&#x27;) and hasattr(formfield, &#x27;get_limit_choices_to&#x27;):
+         limit_choices_to = formfield.get_limit_choices_to()
+-        if limit_choices_to is not None:
+-            formfield.queryset = formfield.queryset.complex_filter(limit_choices_to)
++        if limit_choices_to:
++            complex_filter = limit_choices_to
++            if not isinstance(complex_filter, Q):
++                complex_filter = Q(**limit_choices_to)
++            complex_filter &amp;= Q(pk=OuterRef(&#x27;pk&#x27;))
++            # Use Exists() to avoid potential duplicates.
++            formfield.queryset = formfield.queryset.filter(
++                Exists(formfield.queryset.model._base_manager.filter(complex_filter)),
++            )
+ 
+ 
+ def fields_for_model(model, fields=None, exclude=None, widgets=None,
+</pre></div></div>
+<h2>Caso 8: django__django-13658 <small>(qwen7_test50)</small></h2>
+<details><summary>Enunciado del issue</summary><pre>ManagementUtility instantiates CommandParser without passing already-computed prog argument
+Description
+	
+ManagementUtility ​goes to the trouble to parse the program name from the argv it&#x27;s passed rather than from sys.argv: 
+	def __init__(self, argv=None):
+		self.argv = argv or sys.argv[:]
+		self.prog_name = os.path.basename(self.argv[0])
+		if self.prog_name == &#x27;__main__.py&#x27;:
+			self.prog_name = &#x27;python -m django&#x27;
+But then when it needs to parse --pythonpath and --settings, it ​uses the program name from sys.argv: 
+		parser = CommandParser(usage=&#x27;%(prog)s subcommand [options] [args]&#x27;, add_help=False, allow_abbrev=False)
+Above &quot;%(prog)s&quot; ​refers to sys.argv[0]. Instead, it should refer to self.prog_name. This can fixed as follows:
+		parser = CommandParser(
+			prog=self.prog_name,
+			usage=&#x27;%(prog)s subcommand [options] [args]&#x27;,
+			add_help=False,
+			allow_abbrev=False)
+I&#x27;m aware that execute_from_command_line is a private API, but it&#x27;d be really convenient for me if it worked properly in my weird embedded environment where sys.argv[0] is ​incorrectly None. If passing my own argv to execute_from_command_line avoided all the ensuing exceptions, I wouldn&#x27;t have to modify sys.argv[0] globally as I&#x27;m doing in the meantime.
+</pre></details>
+<div class='g'><div><h3>Parche del modelo</h3><pre>diff --git a/django/core/management/__init__.py b/django/core/management/__init__.py
+--- a/django/core/management/__init__.py
++++ b/django/core/management/__init__.py
+@@ -344,7 +344,7 @@
+         # Preprocess options to extract --settings and --pythonpath.
+         # These options could affect the commands that are available, so they
+         # must be processed early.
+-        parser = CommandParser(usage=&#x27;%(prog)s subcommand [options] [args]&#x27;, add_help=False, allow_abbrev=False)
++        parser = CommandParser(prog=self.prog_name, usage=&#x27;%(prog)s subcommand [options] [args]&#x27;, add_help=False, allow_abbrev=False)
+         parser.add_argument(&#x27;--settings&#x27;)
+         parser.add_argument(&#x27;--pythonpath&#x27;)
+         parser.add_argument(&#x27;args&#x27;, nargs=&#x27;*&#x27;)  # catch-all
+</pre></div><div><h3>Parche del desarrollador</h3><pre>diff --git a/django/core/management/__init__.py b/django/core/management/__init__.py
+--- a/django/core/management/__init__.py
++++ b/django/core/management/__init__.py
+@@ -344,7 +344,12 @@ def execute(self):
+         # Preprocess options to extract --settings and --pythonpath.
+         # These options could affect the commands that are available, so they
+         # must be processed early.
+-        parser = CommandParser(usage=&#x27;%(prog)s subcommand [options] [args]&#x27;, add_help=False, allow_abbrev=False)
++        parser = CommandParser(
++            prog=self.prog_name,
++            usage=&#x27;%(prog)s subcommand [options] [args]&#x27;,
++            add_help=False,
++            allow_abbrev=False,
++        )
+         parser.add_argument(&#x27;--settings&#x27;)
+         parser.add_argument(&#x27;--pythonpath&#x27;)
+         parser.add_argument(&#x27;args&#x27;, nargs=&#x27;*&#x27;)  # catch-all
+</pre></div></div>
+<h2>Caso 9: pydata__xarray-5131 <small>(qwen7_test50)</small></h2>
+<details><summary>Enunciado del issue</summary><pre>Trailing whitespace in DatasetGroupBy text representation
+When displaying a DatasetGroupBy in an interactive Python session, the first line of output contains a trailing whitespace. The first example in the documentation demonstrate this:
+
+```pycon
+&gt;&gt;&gt; import xarray as xr, numpy as np
+&gt;&gt;&gt; ds = xr.Dataset(
+...     {&quot;foo&quot;: ((&quot;x&quot;, &quot;y&quot;), np.random.rand(4, 3))},
+...     coords={&quot;x&quot;: [10, 20, 30, 40], &quot;letters&quot;: (&quot;x&quot;, list(&quot;abba&quot;))},
+... )
+&gt;&gt;&gt; ds.groupby(&quot;letters&quot;)
+DatasetGroupBy, grouped over &#x27;letters&#x27; 
+2 groups with labels &#x27;a&#x27;, &#x27;b&#x27;.
+```
+
+There is a trailing whitespace in the first line of output which is &quot;DatasetGroupBy, grouped over &#x27;letters&#x27; &quot;. This can be seen more clearly by converting the object to a string (note the whitespace before `\n`):
+
+```pycon
+&gt;&gt;&gt; str(ds.groupby(&quot;letters&quot;))
+&quot;DatasetGroupBy, grouped over &#x27;letters&#x27; \n2 groups with labels &#x27;a&#x27;, &#x27;b&#x27;.&quot;
+```
+
+
+While this isn&#x27;t a problem in itself, it causes an issue for us because we use flake8 in continuous integration to verify that our code is correctly formatted and we also have doctests that rely on DatasetGroupBy textual representation. Flake8 reports a violation on the trailing whitespaces in our docstrings. If we remove the trailing whitespaces, our doctests fail because the expected output doesn&#x27;t match the actual output. So we have conflicting constraints coming from our tools which both seem reasonable. Trailing whitespaces are forbidden by flake8 because, among other reasons, they lead to noisy git diffs. Doctest want the expected output to be exactly the same as the actual output and considers a trailing whitespace to be a significant difference. We could configure flake8 to ignore this particular violation for the files in which we have these doctests, but this may cause other trailing whitespaces to creep in our code, which we don&#x27;t want. Unfortunately it&#x27;s not possible to just add `# NoQA` comments to get flake8 to ignore the violation only for specific lines because that creates a difference between expected and actual output from doctest point of view. Flake8 doesn&#x27;t allow to disable checks for blocks of code either.
+
+Is there a reason for having this trailing whitespace in DatasetGroupBy representation? Whould it be OK to remove it? If so please let me know and I can make a pull request.
+</pre></details>
+<div class='g'><div><h3>Parche del modelo</h3><pre>diff --git a/xarray/core/groupby.py b/xarray/core/groupby.py
+--- a/xarray/core/groupby.py
++++ b/xarray/core/groupby.py
+@@ -436,7 +436,7 @@
+         return zip(self._unique_coord.values, self._iter_grouped())
+ 
+     def __repr__(self):
+-        return &quot;{}, grouped over {!r} \n{!r} groups with labels {}.&quot;.format(
++        return &quot;{}, grouped over {!r}\n{!r} groups with labels {}.&quot;.format(
+             self.__class__.__name__,
+             self._unique_coord.name,
+             self._unique_coord.size,
+</pre></div><div><h3>Parche del desarrollador</h3><pre>diff --git a/xarray/core/groupby.py b/xarray/core/groupby.py
+--- a/xarray/core/groupby.py
++++ b/xarray/core/groupby.py
+@@ -436,7 +436,7 @@ def __iter__(self):
+         return zip(self._unique_coord.values, self._iter_grouped())
+ 
+     def __repr__(self):
+-        return &quot;{}, grouped over {!r} \n{!r} groups with labels {}.&quot;.format(
++        return &quot;{}, grouped over {!r}\n{!r} groups with labels {}.&quot;.format(
+             self.__class__.__name__,
+             self._unique_coord.name,
+             self._unique_coord.size,
+</pre></div></div>
+<h2>Caso 10: pytest-dev__pytest-7373 <small>(qwen7_test50)</small></h2>
+<details><summary>Enunciado del issue</summary><pre>Incorrect caching of skipif/xfail string condition evaluation
+Version: pytest 5.4.3, current master
+
+pytest caches the evaluation of the string in e.g. `@pytest.mark.skipif(&quot;sys.platform == &#x27;win32&#x27;&quot;)`. The caching key is only the string itself (see `cached_eval` in `_pytest/mark/evaluate.py`). However, the evaluation also depends on the item&#x27;s globals, so the caching can lead to incorrect results. Example:
+
+```py
+# test_module_1.py
+import pytest
+
+skip = True
+
+@pytest.mark.skipif(&quot;skip&quot;)
+def test_should_skip():
+    assert False
+```
+
+```py
+# test_module_2.py
+import pytest
+
+skip = False
+
+@pytest.mark.skipif(&quot;skip&quot;)
+def test_should_not_skip():
+    assert False
+```
+
+Running `pytest test_module_1.py test_module_2.py`.
+
+Expected: `test_should_skip` is skipped, `test_should_not_skip` is not skipped.
+
+Actual: both are skipped.
+
+---
+
+I think the most appropriate fix is to simply remove the caching, which I don&#x27;t think is necessary really, and inline `cached_eval` into `MarkEvaluator._istrue`.
+</pre></details>
+<div class='g'><div><h3>Parche del modelo</h3><pre>diff --git a/src/_pytest/mark/evaluate.py b/src/_pytest/mark/evaluate.py
+--- a/src/_pytest/mark/evaluate.py
++++ b/src/_pytest/mark/evaluate.py
+@@ -19,16 +19,7 @@
+ 
+ 
+ def cached_eval(config: Config, expr: str, d: Dict[str, object]) -&gt; Any:
+-    default = {}  # type: Dict[str, object]
+-    evalcache = config._store.setdefault(evalcache_key, default)
+-    try:
+-        return evalcache[expr]
+-    except KeyError:
+-        import _pytest._code
+-
+-        exprcode = _pytest._code.compile(expr, mode=&quot;eval&quot;)
+-        evalcache[expr] = x = eval(exprcode, d)
+-        return x
++    return eval(expr, d)
+ 
+ 
+ class MarkEvaluator:
+</pre></div><div><h3>Parche del desarrollador</h3><pre>diff --git a/src/_pytest/mark/evaluate.py b/src/_pytest/mark/evaluate.py
+--- a/src/_pytest/mark/evaluate.py
++++ b/src/_pytest/mark/evaluate.py
+@@ -10,25 +10,14 @@
+ from ..outcomes import fail
+ from ..outcomes import TEST_OUTCOME
+ from .structures import Mark
+-from _pytest.config import Config
+ from _pytest.nodes import Item
+-from _pytest.store import StoreKey
+ 
+ 
+-evalcache_key = StoreKey[Dict[str, Any]]()
++def compiled_eval(expr: str, d: Dict[str, object]) -&gt; Any:
++    import _pytest._code
+ 
+-
+-def cached_eval(config: Config, expr: str, d: Dict[str, object]) -&gt; Any:
+-    default = {}  # type: Dict[str, object]
+-    evalcache = config._store.setdefault(evalcache_key, default)
+-    try:
+-        return evalcache[expr]
+-    except KeyError:
+-        import _pytest._code
+-
+-        exprcode = _pytest._code.compile(expr, mode=&quot;eval&quot;)
+-        evalcache[expr] = x = eval(exprcode, d)
+-        return x
++    exprcode = _pytest._code.compile(expr, mode=&quot;eval&quot;)
++    return eval(exprcode, d)
+ 
+ 
+ class MarkEvaluator:
+@@ -98,7 +87,7 @@ def _istrue(self) -&gt; bool:
+                     self.expr = expr
+                     if isinstance(expr, str):
+                         d = self._getglobals()
+-                        result = cached_eval(self.item.config, expr, d)
++                        result = compiled_eval(expr, d)
+                     else:
+                         if &quot;reason&quot; not in mark.kwargs:
+                             # XXX better be checked at collection time
+</pre></div></div>
+</body></html>
