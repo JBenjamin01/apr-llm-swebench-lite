@@ -119,12 +119,12 @@ En la muestra de test se verificaron las 50 instancias con el parche gold antes 
 
 ### Prueba de viabilidad
 
-15 instancias `dev` válidas; los criterios de decisión están en la Tabla V del artículo.
+15 instancias `dev` válidas; los criterios de decisión están en la Sección V-A del artículo.
 
 | Modelo (AWQ 4 bits) | E1 | E3 | Mediana de generación | Decisión |
 |---|---|---|---|---|
 | Qwen2.5-Coder-7B | 13/15 | 9/15 | 20 s | **Seleccionado** |
-| Llama-3.1-8B | 2/15 | 1/15 | 43 s | Excluido: omite el separador `=======` |
+| Llama-3.1-8B | 2/15 | 1/15 | 43 s | Excluido: usa `>>>>>>> REPLACE` como separador en lugar de `=======` (ver Sensibilidad al formato) |
 | Qwen2.5-Coder-14B | 13/15 | 7/15 | 37 s | Excluido (E3 < 50 %); se conserva como análisis complementario |
 | Qwen2.5-Coder-32B | — | — | — | No carga: la T4 no admite caché KV en FP8 |
 
