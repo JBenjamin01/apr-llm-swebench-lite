@@ -1,6 +1,6 @@
 # APR con LLM de pesos abiertos en SWE-bench Lite
 
-Indicaciones del articulo **«Evaluación experimental de modelos de lenguaje de código abierto para la reparación automática de issues reales en SWE-bench Lite»**
+Indicaciones del articulo **«Análisis por etapas de la reparación de incidencias reales de SWE-bench Lite con modelos de código abierto cuantizados de 7B y 14B parámetros»**
 J. Mamani, A. Ore — Escuela Profesional de Ingeniería de Sistemas, Universidad Nacional de San Agustín (UNSA).
 
 Este repositorio contiene el código, las salidas crudas y los informes del harness necesarios para reproducir todas las cifras del artículo: la generación de parches con modelos de pesos abiertos cuantizados (AWQ, 4 bits), su validación con el harness oficial de SWE-bench y el análisis estadístico.
@@ -15,6 +15,7 @@ Este repositorio contiene el código, las salidas crudas y los informes del harn
 - [Verificación del entorno](#verificación-del-entorno)
 - [Resultados detallados](#resultados-detallados)
 - [Revisión manual](#revisión-manual)
+- [Sensibilidad al formato de edición](#sensibilidad-al-formato-de-edición)
 - [Cómo citar y licencia](#cómo-citar-y-licencia)
 
 ## Resumen de resultados
@@ -152,12 +153,29 @@ Los 10 parches resueltos fueron revisados por los dos autores de forma independi
 
 Los recuentos finales aplican la categoría más conservadora en los dos desacuerdos. Planillas y material en `resultados/revision_manual/`.
 
+## Sensibilidad al formato de edición
+
+`src/sensitivity_format.py` reinterpreta las salidas crudas con un analizador tolerante que acepta la variante de Llama-3.1-8B (el marcador de cierre `>>>>>>> REPLACE` usado como separador) y evalúa E1/E2 fuera de línea contra el archivo incluido en el prompt. En modo estricto reproduce las cifras del conversor oficial. E3 en adelante no se validó con el harness.
+
+| Modelo (muestra de test, n = 50) | E1 estricto → tolerante | E2 estricto → tolerante |
+|---|---|---|
+| Llama-3.1-8B | 14 → 45 | 4 → 23 |
+| Qwen2.5-Coder-7B | 43 → 44 | 26 → 27 |
+| Qwen2.5-Coder-14B | 45 → 49 | 31 → 34 |
+
+```bash
+cd src && python sensitivity_format.py ../resultados/generacion/llama8_test50.jsonl
+```
+
+Salida completa (incluido el split dev) en `resultados/sensibilidad_formato.md`.
+
 ## Cómo citar y licencia
 
 ```bibtex
 @article{mamani_ore_apr_swebench,
-  title   = {Evaluación experimental de modelos de lenguaje de código abierto
-             para la reparación automática de issues reales en SWE-bench Lite},
+  title   = {Análisis por etapas de la reparación de incidencias reales de
+             SWE-bench Lite con modelos de código abierto cuantizados
+             de 7B y 14B parámetros},
   author  = {Mamani, J. and Ore, A.},
   year    = {2026},
   note    = {Escuela Profesional de Ingeniería de Sistemas, UNSA}
